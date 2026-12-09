@@ -1,0 +1,27 @@
+[project]
+name = "consultant-rag"
+version = "0.1.0"
+description = "Локальный RAG-консультант по нормативным документам на базе LM Studio"
+requires-python = ">=3.11"
+dependencies = [
+    "openai>=1.50.0",
+    "qdrant-client>=1.12.0",
+    "pymupdf>=1.24.0",
+    "python-docx>=1.1.0",
+    "pydantic-settings>=2.5.0",
+    "fastapi>=0.115.0",
+    "uvicorn>=0.32.0",
+    "streamlit>=1.39.0",
+    "pymorphy3>=2.0.0",
+    "rank-bm25>=0.2.2",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3.0",
+    "ruff>=0.7.0",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+addopts = "--basetemp=pytest_tmp"
