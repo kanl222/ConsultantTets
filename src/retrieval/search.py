@@ -4,6 +4,7 @@ from functools import lru_cache
 from typing import Any
 
 import pymorphy3
+from qdrant_client.models import FieldCondition, Filter, FilterSelector, MatchValue
 from rank_bm25 import BM25Okapi
 
 from src.config import settings
@@ -58,6 +59,35 @@ class SearchResult:
     metadata: dict[str, Any]
 
 
+def list_indexed_sources() -> list[str]:
+    """Return sorted unique source filenames stored in Qdrant."""
+    qdrant = get_qdrant_client()
+    collection_name = settings.qdrant_collection
+    if not qdrant.collection_exists(collection_name):
+        return []
+
+    all_points, _ = _get_bm25_index(qdrant, collection_name)
+    sources = {str(p.payload["source"]) for p in all_points if p.payload and p.payload.get("source")}
+    return sorted(sources)
+
+
+def delete_source(source_name: str) -> bool:
+    """Delete all chunks belonging to a given source document and clear BM25 cache."""
+    qdrant = get_qdrant_client()
+    collection_name = settings.qdrant_collection
+    if not qdrant.collection_exists(collection_name):
+        return False
+
+    qdrant.delete(
+        collection_name=collection_name,
+        points_selector=FilterSelector(
+            filter=Filter(must=[FieldCondition(key="source", match=MatchValue(value=source_name))])
+        ),
+    )
+    invalidate_bm25_cache()
+    return True
+
+
 def hybrid_search(
     query: str,
     top_k: int | None = None,
@@ -74,9 +104,15 @@ def hybrid_search(
     # 1. Vector search
     ai_client = get_openai_client()
     query_vector = embed_texts([query], client=ai_client)[0]
+    qdrant_filter = (
+        Filter(must=[FieldCondition(key="source", match=MatchValue(value=source_filter))])
+        if source_filter
+        else None
+    )
     vector_hits = qdrant.query_points(
         collection_name=collection_name,
         query=query_vector,
+        query_filter=qdrant_filter,
         limit=k * 3,
         with_payload=True,
     ).points
@@ -90,7 +126,6 @@ def hybrid_search(
     bm25_scores = bm25.get_scores(query_tokens)
 
     if source_filter:
-        vector_hits = [p for p in vector_hits if p.payload and p.payload.get("source") == source_filter]
         valid_indices = [i for i, p in enumerate(all_points) if p.payload and p.payload.get("source") == source_filter]
         bm25_ranked = sorted(valid_indices, key=lambda i: bm25_scores[i], reverse=True)[: k * 3]
     else:
