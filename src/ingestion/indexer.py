@@ -1,4 +1,5 @@
 import uuid
+from functools import lru_cache
 from pathlib import Path
 
 from openai import OpenAI
@@ -10,16 +11,18 @@ from src.ingestion.chunker import DocumentChunk, chunk_pages
 from src.ingestion.loader import load_directory
 
 
+@lru_cache(maxsize=1)
 def get_openai_client() -> OpenAI:
-    """Create an OpenAI-compatible client pointing to LM Studio."""
+    """Create a cached OpenAI-compatible client pointing to LM Studio."""
     return OpenAI(
         base_url=settings.lm_studio_base_url,
         api_key=settings.lm_studio_api_key,
     )
 
 
+@lru_cache(maxsize=1)
 def get_qdrant_client() -> QdrantClient:
-    """Create a local Qdrant client."""
+    """Create a cached local Qdrant client to avoid file lock conflicts."""
     settings.qdrant_path.mkdir(parents=True, exist_ok=True)
     return QdrantClient(path=str(settings.qdrant_path))
 
@@ -80,6 +83,10 @@ def index_chunks(
     ]
 
     client.upsert(collection_name=collection_name, points=points)
+
+    from src.retrieval.search import invalidate_bm25_cache
+
+    invalidate_bm25_cache()
     return len(points)
 
 

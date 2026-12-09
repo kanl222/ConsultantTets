@@ -1,3 +1,4 @@
+import json
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -102,13 +103,50 @@ def load_document(file_path: Path) -> list[DocumentPage]:
     raise ValueError(f"Unsupported file extension: {ext}")
 
 
+def load_manifest(manifest_path: Path) -> dict[str, dict[str, Any]]:
+    """Load optional manifest.json metadata indexed by prepared_filename."""
+    if not manifest_path.is_file():
+        return {}
+
+    try:
+        data = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+
+    docs = data.get("documents")
+    if not isinstance(docs, list):
+        return {}
+
+    by_filename: dict[str, dict[str, Any]] = {}
+    for entry in docs:
+        if not isinstance(entry, dict):
+            continue
+        filename = entry.get("prepared_filename")
+        if not filename:
+            continue
+        by_filename[str(filename)] = {
+            "title": entry.get("title"),
+            "date_and_number": entry.get("date_and_number"),
+            "scope": entry.get("scope"),
+            "requires_consultant_review": bool(entry.get("requires_consultant_review", False)),
+            "consultant_review_reason": entry.get("consultant_review_reason"),
+        }
+    return by_filename
+
+
 def load_directory(directory: Path) -> list[DocumentPage]:
     """Recursively load all supported documents from a directory."""
     if not directory.exists():
         return []
 
+    manifest = load_manifest(directory / "manifest.json")
     pages: list[DocumentPage] = []
     for path in sorted(directory.rglob("*")):
         if path.is_file() and path.suffix.lower() in SUPPORTED_EXTENSIONS:
-            pages.extend(load_document(path))
+            doc_pages = load_document(path)
+            extra_meta = manifest.get(path.name)
+            if extra_meta:
+                for page in doc_pages:
+                    page.metadata.update({k: v for k, v in extra_meta.items() if v is not None})
+            pages.extend(doc_pages)
     return pages
