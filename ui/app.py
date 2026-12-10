@@ -14,8 +14,8 @@ from src.ingestion.indexer import ingest_directory
 from src.llm.client import stream_consultant
 from src.retrieval.search import delete_source, list_indexed_sources
 
-st.set_page_config(page_title="Консультант по базе знаний", page_icon="📚", layout="wide")
-st.title("📚 Локальный консультант по нормативным документам")
+st.set_page_config(page_title="Консультант по базе знаний", layout="wide")
+st.title("Локальный консультант по нормативным документам")
 
 if "messages" not in st.session_state:
     st.session_state.messages = []
@@ -36,7 +36,7 @@ with st.sidebar:
         st.success(f"Сохранено файлов: {len(uploaded_files)}")
 
     recreate = st.checkbox("Пересоздать индекс с нуля", value=False)
-    if st.button("🔄 Индексировать документы", use_container_width=True):
+    if st.button("Индексировать документы", use_container_width=True):
         with st.spinner("Индексация документов..."):
             try:
                 count = ingest_directory(recreate=recreate)
@@ -56,12 +56,12 @@ with st.sidebar:
 
     if indexed_sources:
         st.caption(f"Документов в базе: {len(indexed_sources)}")
-        if source_filter and st.button("🗑️ Удалить выбранный из индекса", use_container_width=True) and delete_source(source_filter):
+        if source_filter and st.button("Удалить выбранный из индекса", use_container_width=True) and delete_source(source_filter):
             st.success(f"Удалён из индекса: {source_filter}")
             st.rerun()
 
     st.divider()
-    if st.button("🧹 Очистить чат", use_container_width=True):
+    if st.button("Очистить чат", use_container_width=True):
         st.session_state.messages = []
         st.rerun()
 
