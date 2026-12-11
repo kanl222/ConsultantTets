@@ -8,3 +8,4 @@ data/processed/
 .pytest_cache/
 pytest_tmp/
 .ruff_cache/
+data/raw.zip
